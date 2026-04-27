@@ -228,54 +228,19 @@ cli_spec = {
 def build_parser(
     spec: Mapping, parser: Optional[argparse.ArgumentParser] = None, vcs: Optional[Vcs] = None
 ) -> argparse.ArgumentParser:
-    if parser is None:
-        parser = argparse.ArgumentParser(
-            description=spec["description"], formatter_class=argparse.ArgumentDefaultsHelpFormatter
-        )
-    if "args" in spec:
-        for arg in spec["args"]:
-            help = arg["help"]
-            if "vcs" in arg:
-                if vcs not in [*arg["vcs"], Vcs.Any]:
-                    continue
-                help += " (only: {})".format(", ".join([x.name for x in arg["vcs"]]))
-            triggers = arg["triggers"]
-            parser.add_argument(
-                *triggers,
-                help=help,
-                **{k: v for k, v in arg.items() if k not in ["triggers", "help", "vcs"]},
-            )
-    if "sub" in spec:
-        subparsers = parser.add_subparsers(dest=spec["sub_dest"])
-        subparsers.required = True
-        for name, sub_spec in spec["sub"].items():
-            subparser = subparsers.add_parser(
-                name,
-                description=sub_spec.get("description"),
-                help=sub_spec.get("description"),
-                formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-            )
-            build_parser(sub_spec, subparser, Vcs(name) if spec["sub_dest"] == "vcs" else None)
-
-    return parser
+    pass
 
 
 def get_parser() -> argparse.ArgumentParser:
-    return build_parser(cli_spec)
+    pass
 
 
 def parse_args(argv=None) -> argparse.Namespace:
-    return get_parser().parse_args(argv)
+    pass
 
 
 def from_stdin(value: Optional[str]) -> Optional[str]:
-    if value is not None:
-        return value
-
-    if not sys.stdin.isatty():
-        return sys.stdin.readline().strip()
-
-    return None
+    pass
 
 
 def from_vcs(
@@ -301,73 +266,11 @@ def from_vcs(
     escape_with: Optional[str],
     highest_tag: bool,
 ) -> None:
-    version = Version.from_vcs(
-        vcs,
-        pattern,
-        latest_tag,
-        tag_dir,
-        tag_branch,
-        full_commit,
-        strict,
-        path,
-        pattern_prefix,
-        ignore_untracked,
-        commit_length,
-        highest_tag,
-    )
-
-    for concern in version.concerns:
-        print("Warning: {}".format(concern.message()), file=sys.stderr)
-
-    print(version.serialize(metadata, dirty, format, style, bump, tagged_metadata, commit_prefix, escape_with))
-
-    if debug:
-        print("# Matched tag: {}".format(version._matched_tag), file=sys.stderr)
-        print("# Newer unmatched tags: {}".format(version._newer_unmatched_tags), file=sys.stderr)
+    pass
 
 
 def main() -> None:
-    args = parse_args()
-    try:
-        if args.command == "from":
-            tag_dir = getattr(args, "tag_dir", "tags")
-            tag_branch = getattr(args, "tag_branch", None)
-            full_commit = getattr(args, "full_commit", False)
-            ignore_untracked = getattr(args, "ignore_untracked", False)
-            commit_length = getattr(args, "commit_length", None)
-            commit_prefix = getattr(args, "commit_prefix", None)
-            escape_with = getattr(args, "escape_with", None)
-            from_vcs(
-                Vcs(args.vcs),
-                args.pattern,
-                args.metadata,
-                args.dirty,
-                args.format,
-                Style(args.style) if args.style else None,
-                args.latest_tag,
-                tag_dir,
-                args.debug,
-                args.bump,
-                args.tagged_metadata,
-                tag_branch,
-                full_commit,
-                args.strict,
-                Path(args.path) if args.path is not None else None,
-                args.pattern_prefix,
-                ignore_untracked,
-                commit_length,
-                commit_prefix,
-                escape_with,
-                args.highest_tag,
-            )
-        elif args.command == "check":
-            version = from_stdin(args.version)
-            if version is None:
-                raise ValueError("A version must be specified")
-            check_version(version, Style(args.style))
-    except Exception as e:
-        print(e, file=sys.stderr)
-        sys.exit(1)
+    pass
 
 
 if __name__ == "__main__":

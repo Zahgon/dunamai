@@ -127,16 +127,7 @@ class Pattern(Enum):
         :param prefix: Insert this after the pattern's start anchor (`^`).
         :returns: Regular expression.
         """
-        variants = {
-            Pattern.Default: VERSION_SOURCE_PATTERN,
-            Pattern.DefaultUnprefixed: VERSION_SOURCE_PATTERN.replace("^v", "^v?", 1),
-        }
-
-        out = variants[self]
-        if prefix:
-            out = out.replace("^", "^{}".format(prefix), 1)
-
-        return out
+        pass
 
     @staticmethod
     def parse(pattern: Union[str, "Pattern"], prefix: Optional[str] = None) -> str:
@@ -151,25 +142,7 @@ class Pattern(Enum):
         :param prefix: Insert this after the pattern's start anchor (`^`).
         :returns: Regular expression.
         """
-        if isinstance(pattern, str) and "?P<base>" in pattern:
-            if prefix:
-                return pattern.replace("^", "^{}".format(prefix), 1)
-            else:
-                return pattern
-
-        try:
-            pattern = Pattern(pattern)
-        except ValueError:
-            raise ValueError(
-                _pattern_error(
-                    (
-                        "The pattern does not contain the capture group '?P<base>'"
-                        " and is not a known preset like '{}'".format(Pattern.Default.value)
-                    ),
-                    pattern,
-                )
-            )
-        return pattern.regex(prefix)
+        pass
 
 
 class Concern(Enum):
@@ -186,20 +159,11 @@ class Concern(Enum):
 
         :returns: Concern description.
         """
-
-        if self == Concern.ShallowRepository:
-            return "This is a shallow repository, so Dunamai may not produce the correct version."
-        else:
-            return ""
+        pass
 
 
 def _pattern_error(primary: str, pattern: Union[str, Pattern], tags: Optional[Sequence[str]] = None) -> str:
-    parts = [primary, "Pattern:\n{}".format(pattern)]
-
-    if tags is not None:
-        parts.append("Tags:\n{}".format(tags))
-
-    return "\n\n".join(parts)
+    pass
 
 
 def _run_cmd(
@@ -210,18 +174,7 @@ def _run_cmd(
     env: Optional[dict] = None,
     stderr: bool = True,
 ) -> Tuple[int, str]:
-    result = subprocess.run(
-        shlex.split(command),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT if stderr else subprocess.DEVNULL,
-        cwd=str(where) if where is not None else None,
-        shell=shell,
-        env=env,
-    )
-    output = result.stdout.decode().strip()
-    if codes and result.returncode not in codes:
-        raise RuntimeError("The command '{}' returned code {}. Output:\n{}".format(command, result.returncode, output))
-    return (result.returncode, output)
+    pass
 
 
 _MatchedVersionPattern = NamedTuple(
@@ -255,83 +208,7 @@ def _match_version_pattern(
         * any newer unmatched tags
         * tagged_metadata matched section
     """
-    pattern_match = None
-    base = None
-    stage_revision = None
-    newer_unmatched_tags = []
-    tagged_metadata = None
-    epoch = None  # type: Optional[Union[str, int]]
-
-    pattern = Pattern.parse(pattern, pattern_prefix)
-
-    if latest_source:
-        relevant_sources = sources[:1]
-    elif highest_source:
-        selected_source = None
-        selected_parsed = None
-        for source in sources:
-            parsed = Version.parse(source, pattern)
-            try:
-                if selected_parsed is None or parsed > selected_parsed:
-                    selected_source = source
-                    selected_parsed = parsed
-            except Exception:
-                continue
-        relevant_sources = [selected_source] if selected_source is not None else []
-    else:
-        relevant_sources = sources
-
-    for source in relevant_sources:
-        try:
-            pattern_match = re.search(pattern, source)
-        except re.error as e:
-            raise re.error(
-                _pattern_error(
-                    "The pattern is an invalid regular expression: {}".format(e.msg),  # type: ignore
-                    pattern,
-                ),
-                e.pattern,  # type: ignore
-                e.pos,  # type: ignore
-            )
-        if pattern_match is None:
-            newer_unmatched_tags.append(source)
-            continue
-        try:
-            base = pattern_match.group("base")
-            if base is not None:
-                break
-        except IndexError:
-            raise ValueError(_pattern_error("The pattern did not include required capture group 'base'", pattern))
-    if pattern_match is None or base is None:
-        if latest_source:
-            raise ValueError(
-                _pattern_error(
-                    "The pattern did not match the latest tag '{}'".format(sources[0]),
-                    pattern,
-                    sources,
-                )
-            )
-        elif strict:
-            raise ValueError(_pattern_error("The pattern did not match any tags", pattern, sources))
-        else:
-            return None
-
-    stage = pattern_match.groupdict().get("stage")
-    revision = pattern_match.groupdict().get("revision")
-    tagged_metadata = pattern_match.groupdict().get("tagged_metadata")
-    epoch = pattern_match.groupdict().get("epoch")
-    if stage is not None:
-        try:
-            stage_revision = (stage, None if revision is None else int(revision))
-        except ValueError:
-            raise ValueError("Revision '{}' is not a valid number".format(revision))
-    if epoch is not None:
-        try:
-            epoch = int(epoch)
-        except ValueError:
-            raise ValueError("Epoch '{}' is not a valid number".format(epoch))
-
-    return _MatchedVersionPattern(source, base, stage_revision, newer_unmatched_tags, tagged_metadata, epoch)
+    pass
 
 
 def _blank(value: Optional[_T], default: _T) -> _T:
@@ -349,82 +226,19 @@ def _equal_if_set(x: _T, y: Optional[_T], unset: Sequence[Any] = (None,)) -> boo
 
 
 def _get_git_version() -> List[int]:
-    _, msg = _run_cmd("git version", where=None)
-    result = re.search(r"git version (\d+(\.\d+)*)", msg.strip())
-    if result is not None:
-        parts = result.group(1).split(".")
-        return [int(x) for x in parts]
-    return []
+    pass
 
 
 def _git_log(git_version: List[int]) -> str:
-    if git_version < [2, 10]:
-        return "git log"
-    else:
-        return "git -c log.showsignature=false log"
+    pass
 
 
 def _detect_vcs(expected_vcs: Optional[Vcs], path: Optional[Path]) -> Vcs:
-    checks = OrderedDict(
-        [
-            (Vcs.Git, "git status"),
-            (Vcs.Mercurial, "hg status"),
-            (Vcs.Darcs, "darcs log"),
-            (Vcs.Subversion, "svn log"),
-            (Vcs.Bazaar, "bzr status"),
-            (Vcs.Fossil, "fossil status"),
-            (Vcs.Pijul, "pijul log"),
-        ]
-    )
-
-    dubious_ownership_flag = "detected dubious ownership"
-    dubious_ownership_error = "Detected Git repository, but failed because of dubious ownership"
-
-    if expected_vcs:
-        command = checks[expected_vcs]
-        program = command.split()[0]
-        if not shutil.which(program):
-            raise RuntimeError("Unable to find '{}' program".format(program))
-        code, msg = _run_cmd(command, path, codes=[])
-        if code != 0:
-            if expected_vcs == Vcs.Git and dubious_ownership_flag in msg:
-                raise RuntimeError(dubious_ownership_error)
-            raise RuntimeError("This does not appear to be a {} project".format(expected_vcs.value.title()))
-        return expected_vcs
-    else:
-        disproven = []
-        unavailable = []
-        for vcs, command in checks.items():
-            if shutil.which(command.split()[0]):
-                code, msg = _run_cmd(command, path, codes=[])
-                if code == 0:
-                    return vcs
-                elif vcs == Vcs.Git and dubious_ownership_flag in msg:
-                    raise RuntimeError(dubious_ownership_error)
-                disproven.append(vcs.name)
-            else:
-                unavailable.append(vcs.name)
-
-        error_parts = ["Unable to detect version control system."]
-        if disproven:
-            error_parts.append("Checked: {}.".format(", ".join(disproven)))
-        if unavailable:
-            error_parts.append("Not installed: {}.".format(", ".join(unavailable)))
-        raise RuntimeError(" ".join(error_parts))
+    pass
 
 
 def _detect_vcs_from_archival(path: Optional[Path]) -> Optional[Vcs]:
-    archival = _find_higher_file(".git_archival.json", path, ".git")
-    if archival is not None:
-        content = archival.read_text("utf8")
-        if "$Format:" not in content:
-            return Vcs.Git
-
-    archival = _find_higher_file(".hg_archival.txt", path, ".hg")
-    if archival is not None:
-        return Vcs.Mercurial
-
-    return None
+    pass
 
 
 def _find_higher_file(name: str, start: Optional[Path], limit: Optional[str] = None) -> Optional[Path]:
@@ -433,15 +247,7 @@ def _find_higher_file(name: str, start: Optional[Path], limit: Optional[str] = N
     :param limit: Give up if we find a file/folder with this name.
     :param start: Begin recursing from this folder (default: `.`).
     """
-
-    if start is None:
-        start = Path.cwd()
-    for level in [start, *start.parents]:
-        if (level / name).is_file():
-            return level / name
-        if limit is not None and (level / limit).exists():
-            return None
-    return None
+    pass
 
 
 class _GitRefInfo:
@@ -458,15 +264,11 @@ class _GitRefInfo:
         self.tag_topo_lookup = {}  # type: Mapping[str, int]
 
     def with_tag_topo_lookup(self, lookup: Mapping[str, int]) -> "_GitRefInfo":
-        self.tag_topo_lookup = lookup
-        return self
+        pass
 
     @staticmethod
     def normalize_git_dt(timestamp: str) -> Optional[dt.datetime]:
-        if timestamp == "":
-            return None
-        else:
-            return _parse_git_timestamp_iso_strict(timestamp)
+        pass
 
     def __repr__(self):
         return ("_GitRefInfo(ref={!r}, commit={!r}, creatordate={!r}, committerdate={!r}, taggerdate={!r})").format(
@@ -474,59 +276,24 @@ class _GitRefInfo:
         )
 
     def best_date(self) -> Optional[dt.datetime]:
-        if self.taggerdate is not None:
-            return self.taggerdate
-        elif self.committerdate is not None:
-            return self.committerdate
-        else:
-            return self.creatordate
+        pass
 
     def commit_offset(self) -> int:
-        try:
-            return self.tag_topo_lookup[self.fullref]
-        except KeyError:
-            # This can happen when the initial commit is both tagged and empty.
-            return sys.maxsize
+        pass
 
     def sort_key(self) -> Tuple[int, Optional[dt.datetime]]:
-        return (-self.commit_offset(), self.best_date())
+        pass
 
     def ref(self) -> str:
-        return self.fullref.replace("refs/tags/", "")
+        pass
 
     @staticmethod
     def normalize_tag_ref(ref: str) -> str:
-        if ref.startswith("refs/tags/"):
-            return ref
-        else:
-            return "refs/tags/{}".format(ref)
+        pass
 
     @staticmethod
     def from_git_tag_topo_order(tag_branch: str, git_version: List[int], path: Optional[Path]) -> Mapping[str, int]:
-        cmd = ('{} --simplify-by-decoration --topo-order --decorate=full {} "--format=%H%d"').format(
-            _git_log(git_version), tag_branch
-        )
-        if git_version >= [2, 16]:
-            cmd += " --decorate-refs=refs/tags/"
-        code, logmsg = _run_cmd(cmd, path)
-
-        filtered_lines = [x for x in logmsg.strip().splitlines(keepends=False) if " (" not in x or "tag: " in x]
-
-        tag_lookup = {}
-        for tag_offset, line in enumerate(filtered_lines):
-            # lines have the pattern
-            # <gitsha1>  (tag: refs/tags/v1.2.0b1, tag: refs/tags/v1.2.0)
-            commit, _, tags = line.partition("(")
-            commit = commit.strip()
-            if tags:
-                # remove trailing ')'
-                tags = tags[:-1]
-                taglist = [tag.strip() for tag in tags.split(", ") if tag.strip().startswith("tag: ")]
-                taglist = [tag.split()[-1] for tag in taglist]
-                taglist = [_GitRefInfo.normalize_tag_ref(tag) for tag in taglist]
-                for tag in taglist:
-                    tag_lookup[tag] = tag_offset
-        return tag_lookup
+        pass
 
 
 @total_ordering
@@ -897,85 +664,7 @@ class Version:
             Refer to `from_any_vcs` for more info.
         :returns: Parsed version.
         """
-        normalized = version
-        if not version.startswith("v") and pattern in [VERSION_SOURCE_PATTERN, Pattern.Default]:
-            normalized = "v{}".format(version)
-
-        failed = False
-        try:
-            matched_pattern = _match_version_pattern(
-                pattern, [normalized], True, False, strict=True, pattern_prefix=None
-            )
-        except ValueError:
-            failed = True
-
-        if failed or matched_pattern is None:
-            replaced = re.sub(r"(\.post(\d+)\.dev\d+)", r".dev\2", version, count=1)
-            if replaced != version:
-                alt = Version.parse(replaced, pattern)
-                if alt.base != replaced:
-                    return alt
-
-            return cls(version)
-
-        base = matched_pattern.base
-        stage = matched_pattern.stage_revision
-        distance = None
-        commit = None
-        dirty = None
-        tagged_metadata = matched_pattern.tagged_metadata
-        epoch = matched_pattern.epoch
-
-        if tagged_metadata:
-            pop = []  # type: list
-            parts = tagged_metadata.split(".")
-
-            for i, value in enumerate(parts):
-                if dirty is None:
-                    if value == "dirty":
-                        dirty = True
-                        pop.append(i)
-                        continue
-                    elif value == "clean":
-                        dirty = False
-                        pop.append(i)
-                        continue
-                if distance is None:
-                    match = re.match(r"d?(\d+)", value)
-                    if match:
-                        distance = int(match.group(1))
-                        pop.append(i)
-                        continue
-                if commit is None:
-                    match = re.match(r"g?([\da-z]+)", value)
-                    if match:
-                        commit = match.group(1)
-                        pop.append(i)
-                        continue
-
-            for i in reversed(sorted(pop)):
-                parts.pop(i)
-
-            tagged_metadata = ".".join(parts)
-
-        if distance is None:
-            distance = 0
-        if tagged_metadata is not None and tagged_metadata.strip() == "":
-            tagged_metadata = None
-
-        if stage is not None and stage[0] == "dev" and stage[1] is not None:
-            distance += stage[1]
-            stage = None
-
-        return cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-        )
+        pass
 
     def bump(self, index: int = -1, increment: int = 1, smart: bool = False) -> "Version":
         """
@@ -1029,21 +718,7 @@ class Version:
         vcs: Vcs = Vcs.Any
         # fmt: on
     ):
-        if strict:
-            raise RuntimeError("No tags available and fallbacks disabled by strict mode")
-        return cls(
-            "0.0.0",
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            branch=branch,
-            timestamp=timestamp,
-            concerns=concerns,
-            vcs=vcs,
-        )
+        pass
 
     @classmethod
     def from_git(
@@ -1082,244 +757,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = Vcs.Git
-        full_commit = full_commit or commit_length is not None
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_TRACE")}
-
-        archival = _find_higher_file(".git_archival.json", path, ".git")
-        if archival is not None:
-            content = archival.read_text("utf8")
-            if "$Format:" not in content:
-                data = json.loads(content)
-
-                if full_commit:
-                    commit = data.get("hash-full")
-                else:
-                    commit = data.get("hash-short")
-
-                if commit is not None:
-                    commit = commit[:commit_length]
-
-                timestamp = None
-                raw_timestamp = data.get("timestamp")
-                if raw_timestamp:
-                    timestamp = _parse_git_timestamp_iso_strict(raw_timestamp)
-
-                branch = None
-                refs = data.get("refs")
-                if refs:
-                    parts = refs.split(" -> ")
-                    if len(parts) == 2:
-                        branch = parts[1].split(", ")[0]
-
-                tag = None
-                distance = 0
-                dirty = None
-                describe = data.get("describe")
-                if describe:
-                    if describe.endswith("-dirty"):
-                        dirty = True
-                        describe = describe[:-6]
-                    else:
-                        dirty = False
-                    parts = describe.rsplit("-", 2)
-                    tag = parts[0]
-                    if len(parts) > 1:
-                        distance = int(parts[1])
-
-                if tag is None:
-                    return cls._fallback(
-                        strict,
-                        distance=distance,
-                        commit=commit,
-                        dirty=dirty,
-                        branch=branch,
-                        timestamp=timestamp,
-                        vcs=vcs,
-                    )
-
-                matched_pattern = _match_version_pattern(
-                    pattern, [tag], latest_tag, highest_tag, strict, pattern_prefix
-                )
-                if matched_pattern is None:
-                    return cls._fallback(
-                        strict,
-                        distance=distance,
-                        commit=commit,
-                        dirty=dirty,
-                        branch=branch,
-                        timestamp=timestamp,
-                        vcs=vcs,
-                    )
-                tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-                version = cls(
-                    base,
-                    stage=stage,
-                    distance=distance,
-                    commit=commit,
-                    dirty=dirty,
-                    tagged_metadata=tagged_metadata,
-                    epoch=epoch,
-                    branch=branch,
-                    timestamp=timestamp,
-                    vcs=vcs,
-                )
-                version._matched_tag = tag
-                version._newer_unmatched_tags = unmatched
-                return version
-
-        _detect_vcs(vcs, path)
-        concerns = set()  # type: Set[Concern]
-        if tag_branch is None:
-            tag_branch = "HEAD"
-
-        git_version = _get_git_version()
-
-        if git_version < [2, 15]:
-            flag_file = _find_higher_file(".git/shallow", path)
-            if flag_file:
-                concerns.add(Concern.ShallowRepository)
-        else:
-            code, msg = _run_cmd("git rev-parse --is-shallow-repository", path, env=env)
-            if msg.strip() == "true":
-                concerns.add(Concern.ShallowRepository)
-
-        if strict and concerns:
-            raise RuntimeError("\n".join(x.message() for x in concerns))
-
-        code, msg = _run_cmd("git symbolic-ref --short HEAD", path, codes=[0, 128], env=env)
-        if code == 128:
-            branch = None
-        else:
-            branch = msg
-
-        code, msg = _run_cmd(
-            '{} -n 1 --format="format:{}"'.format(_git_log(git_version), "%H" if full_commit else "%h"),
-            path,
-            codes=[0, 128],
-            env=env,
-        )
-        if code == 128:
-            return cls._fallback(strict, distance=0, dirty=True, branch=branch, concerns=concerns, vcs=vcs)
-        commit = msg[:commit_length]
-
-        timestamp = None
-        if git_version < [2, 2]:
-            code, msg = _run_cmd('{} -n 1 --pretty=format:"%ci"'.format(_git_log(git_version)), path, env=env)
-            timestamp = _parse_git_timestamp_iso(msg)
-        else:
-            code, msg = _run_cmd('{} -n 1 --pretty=format:"%cI"'.format(_git_log(git_version)), path, env=env)
-            timestamp = _parse_git_timestamp_iso_strict(msg)
-
-        code, msg = _run_cmd("git describe --always --dirty", path, env=env)
-        dirty = msg.endswith("-dirty")
-
-        if not dirty and not ignore_untracked:
-            code, msg = _run_cmd("git status --porcelain", path, env=env)
-            if msg.strip() != "":
-                dirty = True
-
-        if git_version < [2, 7]:
-            code, msg = _run_cmd(
-                'git for-each-ref "refs/tags/**" --format "%(refname)" --sort -creatordate', path, env=env
-            )
-            if not msg:
-                try:
-                    code, msg = _run_cmd("git rev-list --count HEAD", path, env=env)
-                    distance = int(msg)
-                except Exception:
-                    distance = 0
-                return cls._fallback(
-                    strict,
-                    distance=distance,
-                    commit=commit,
-                    dirty=dirty,
-                    branch=branch,
-                    timestamp=timestamp,
-                    concerns=concerns,
-                    vcs=vcs,
-                )
-            tags = [line.replace("refs/tags/", "") for line in msg.splitlines()]
-            matched_pattern = _match_version_pattern(pattern, tags, latest_tag, highest_tag, strict, pattern_prefix)
-        else:
-            code, msg = _run_cmd(
-                'git for-each-ref "refs/tags/**" --merged {}'.format(tag_branch) + ' --format "%(refname)'
-                "@{%(objectname)"
-                "@{%(creatordate:iso-strict)"
-                "@{%(*committerdate:iso-strict)"
-                "@{%(taggerdate:iso-strict)"
-                '"',
-                path,
-                env=env,
-            )
-            if not msg:
-                try:
-                    code, msg = _run_cmd("git rev-list --count HEAD", path, env=env)
-                    distance = int(msg)
-                except Exception:
-                    distance = 0
-                return cls._fallback(
-                    strict,
-                    distance=distance,
-                    commit=commit,
-                    dirty=dirty,
-                    branch=branch,
-                    timestamp=timestamp,
-                    concerns=concerns,
-                    vcs=vcs,
-                )
-
-            detailed_tags = []  # type: List[_GitRefInfo]
-            tag_topo_lookup = _GitRefInfo.from_git_tag_topo_order(tag_branch, git_version, path)
-
-            for line in msg.strip().splitlines():
-                parts = line.split("@{")
-                if len(parts) != 5:
-                    continue
-                detailed_tags.append(_GitRefInfo(*parts).with_tag_topo_lookup(tag_topo_lookup))
-
-            tags = [t.ref() for t in sorted(detailed_tags, key=lambda x: x.sort_key(), reverse=True)]
-            matched_pattern = _match_version_pattern(pattern, tags, latest_tag, highest_tag, strict, pattern_prefix)
-
-        if matched_pattern is None:
-            try:
-                code, msg = _run_cmd("git rev-list --count HEAD", path, env=env)
-                distance = int(msg)
-            except Exception:
-                distance = 0
-
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                concerns=concerns,
-                vcs=vcs,
-            )
-        tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-        code, msg = _run_cmd("git rev-list --count refs/tags/{}..HEAD".format(tag), path, env=env)
-        distance = int(msg)
-
-        version = cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            branch=branch,
-            timestamp=timestamp,
-            concerns=concerns,
-            vcs=vcs,
-        )
-        version._matched_tag = tag
-        version._newer_unmatched_tags = unmatched
-        return version
+        pass
 
     @classmethod
     def from_mercurial(
@@ -1352,136 +790,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = Vcs.Mercurial
-        full_commit = full_commit or commit_length is not None
-
-        archival = _find_higher_file(".hg_archival.txt", path, ".hg")
-        if archival is not None:
-            content = archival.read_text("utf8")
-            data = {}
-            for line in content.splitlines():
-                parts = line.split(":", 1)
-                if len(parts) != 2:
-                    continue
-                data[parts[0].strip()] = parts[1].strip()
-
-            tag = data.get("latesttag")
-            # The distance is 1 on a new repo or on a tagged commit.
-            distance = int(data.get("latesttagdistance", 1)) - 1
-            commit = data.get("node")
-            if commit is not None:
-                commit = commit[:commit_length]
-            branch = data.get("branch")
-
-            if tag is None or tag == "null":
-                return cls._fallback(strict, distance=distance, commit=commit, branch=branch, vcs=vcs)
-
-            all_tags_file = _find_higher_file(".hgtags", path, ".hg")
-            if all_tags_file is None:
-                all_tags = [tag]
-            else:
-                all_tags = []
-                all_tags_content = all_tags_file.read_text("utf8")
-                for line in reversed(all_tags_content.splitlines()):
-                    parts = line.split(" ", 1)
-                    if len(parts) != 2:
-                        continue
-                    all_tags.append(parts[1])
-
-            matched_pattern = _match_version_pattern(pattern, all_tags, latest_tag, highest_tag, strict, pattern_prefix)
-            if matched_pattern is None:
-                return cls._fallback(
-                    strict,
-                    distance=distance,
-                    commit=commit,
-                    branch=branch,
-                    vcs=vcs,
-                )
-            tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-            version = cls(
-                base,
-                stage=stage,
-                distance=distance,
-                commit=commit,
-                tagged_metadata=tagged_metadata,
-                epoch=epoch,
-                branch=branch,
-                vcs=vcs,
-            )
-            version._matched_tag = tag
-            version._newer_unmatched_tags = unmatched
-            return version
-
-        _detect_vcs(vcs, path)
-
-        code, msg = _run_cmd("hg summary", path)
-        dirty = "commit: (clean)" not in msg.splitlines()
-
-        code, msg = _run_cmd("hg branch", path)
-        branch = msg
-
-        code, msg = _run_cmd('hg id --template "{}"'.format("{id}" if full_commit else "{id|short}"), path)
-        commit = msg[:commit_length] if set(msg) != {"0"} else None
-
-        code, msg = _run_cmd('hg log --limit 1 --template "{date|rfc3339date}"', path)
-        timestamp = _parse_git_timestamp_iso_strict(msg) if msg != "" else None
-
-        code, msg = _run_cmd(
-            'hg log -r "sort(tag(){}, -rev)" --template "{{join(tags, \':\')}}\\n"'.format(
-                " and ancestors({})".format(commit) if commit is not None else ""
-            ),
-            path,
-        )
-        if not msg:
-            try:
-                code, msg = _run_cmd("hg id --num --rev tip", path)
-                distance = int(msg) + 1
-            except Exception:
-                distance = 0
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tags = [tag for tags in [line.split(":") for line in msg.splitlines()] for tag in tags]
-
-        matched_pattern = _match_version_pattern(pattern, tags, latest_tag, highest_tag, strict, pattern_prefix)
-        if matched_pattern is None:
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-        code, msg = _run_cmd('hg log -r "{0}::{1} - {0}" --template "."'.format(tag, commit), path)
-        # The tag itself is in the list, so offset by 1.
-        distance = max(len(msg) - 1, 0)
-
-        version = cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            branch=branch,
-            timestamp=timestamp,
-            vcs=vcs,
-        )
-        version._matched_tag = tag
-        version._newer_unmatched_tags = unmatched
-        return version
+        pass
 
     @classmethod
     def from_darcs(
@@ -1512,63 +821,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = Vcs.Darcs
-        _detect_vcs(vcs, path)
-
-        code, msg = _run_cmd("darcs status", path, codes=[0, 1])
-        dirty = msg != "No changes!"
-
-        code, msg = _run_cmd("darcs log --last 1 --xml-output", path)
-        root = ElementTree.fromstring(msg)
-        if len(root) == 0:
-            commit = None
-            timestamp = None
-        else:
-            commit = root[0].attrib["hash"]
-            if commit is not None:
-                commit = commit[:commit_length]
-            timestamp = dt.datetime.strptime(root[0].attrib["date"] + "+0000", "%Y%m%d%H%M%S%z")
-
-        code, msg = _run_cmd("darcs show tags", path)
-        if not msg:
-            try:
-                code, msg = _run_cmd("darcs log --count", path)
-                distance = int(msg)
-            except Exception:
-                distance = 0
-            return cls._fallback(strict, distance=distance, commit=commit, dirty=dirty, timestamp=timestamp, vcs=vcs)
-        tags = msg.splitlines()
-
-        matched_pattern = _match_version_pattern(pattern, tags, latest_tag, highest_tag, strict, pattern_prefix)
-        if matched_pattern is None:
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-        code, msg = _run_cmd("darcs log --from-tag {} --count".format(tag), path)
-        # The tag itself is in the list, so offset by 1.
-        distance = int(msg) - 1
-
-        version = cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            timestamp=timestamp,
-            vcs=vcs,
-        )
-        version._matched_tag = tag
-        version._newer_unmatched_tags = unmatched
-        return version
+        pass
 
     @classmethod
     def from_subversion(
@@ -1601,79 +854,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = Vcs.Subversion
-        _detect_vcs(vcs, path)
-
-        tag_dir = tag_dir.strip("/")
-
-        code, msg = _run_cmd("svn status", path)
-        dirty = bool(msg)
-
-        code, msg = _run_cmd("svn info --show-item repos-root-url", path)
-        url = msg.strip("/")
-
-        code, msg = _run_cmd("svn info --show-item revision", path)
-        if not msg or msg == "0":
-            commit = None
-        else:
-            commit = msg[:commit_length]
-
-        timestamp = None
-        if commit:
-            code, msg = _run_cmd("svn info --show-item last-changed-date", path)
-            timestamp = _parse_timestamp(msg)
-
-        if not commit:
-            return cls._fallback(strict, distance=0, commit=commit, dirty=dirty, timestamp=timestamp, vcs=vcs)
-        code, msg = _run_cmd('svn ls -v -r {} "{}/{}"'.format(commit, url, tag_dir), path)
-        lines = [line.split(maxsplit=5) for line in msg.splitlines()[1:]]
-        tags_to_revs = {line[-1].strip("/"): int(line[0]) for line in lines}
-        if not tags_to_revs:
-            try:
-                distance = int(commit)
-            except Exception:
-                distance = 0
-            return cls._fallback(strict, distance=distance, commit=commit, dirty=dirty, timestamp=timestamp, vcs=vcs)
-        tags_to_sources_revs = {}
-        for tag, rev in tags_to_revs.items():
-            code, msg = _run_cmd('svn log -v "{}/{}/{}" --stop-on-copy'.format(url, tag_dir, tag), path)
-            for line in msg.splitlines():
-                match = re.search(r"A /{}/{} \(from .+?:(\d+)\)".format(tag_dir, tag), line)
-                if match:
-                    source = int(match.group(1))
-                    tags_to_sources_revs[tag] = (source, rev)
-        tags = sorted(tags_to_sources_revs, key=lambda x: tags_to_sources_revs[x], reverse=True)
-
-        matched_pattern = _match_version_pattern(pattern, tags, latest_tag, highest_tag, strict, pattern_prefix)
-        if matched_pattern is None:
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-        source, rev = tags_to_sources_revs[tag]
-        # The tag itself is in the list, so offset by 1.
-        distance = int(commit) - 1 - source
-
-        version = cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            timestamp=timestamp,
-            vcs=vcs,
-        )
-        version._matched_tag = tag
-        version._newer_unmatched_tags = unmatched
-        return version
+        pass
 
     @classmethod
     def from_bazaar(
@@ -1704,77 +885,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = Vcs.Bazaar
-        _detect_vcs(vcs, path)
-
-        code, msg = _run_cmd("bzr status", path)
-        dirty = msg != ""
-
-        code, msg = _run_cmd("bzr log --limit 1", path)
-        commit = None
-        branch = None
-        timestamp = None
-        for line in msg.splitlines():
-            info = line.split("revno: ", maxsplit=1)
-            if len(info) == 2:
-                commit = info[1][:commit_length]
-
-            info = line.split("branch nick: ", maxsplit=1)
-            if len(info) == 2:
-                branch = info[1]
-
-            info = line.split("timestamp: ", maxsplit=1)
-            if len(info) == 2:
-                timestamp = dt.datetime.strptime(info[1], "%a %Y-%m-%d %H:%M:%S %z")
-
-        code, msg = _run_cmd("bzr tags", path)
-        if not msg or not commit:
-            try:
-                distance = int(commit) if commit is not None else 0
-            except Exception:
-                distance = 0
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tags_to_revs = {line.split()[0]: int(line.split()[1]) for line in msg.splitlines() if line.split()[1] != "?"}
-        tags = [x[1] for x in sorted([(v, k) for k, v in tags_to_revs.items()], reverse=True)]
-
-        matched_pattern = _match_version_pattern(pattern, tags, latest_tag, highest_tag, strict, pattern_prefix)
-        if matched_pattern is None:
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-        distance = int(commit) - tags_to_revs[tag]
-
-        version = cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            branch=branch,
-            timestamp=timestamp,
-            vcs=vcs,
-        )
-        version._matched_tag = tag
-        version._newer_unmatched_tags = unmatched
-        return version
+        pass
 
     @classmethod
     def from_fossil(
@@ -1804,117 +915,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = Vcs.Fossil
-        _detect_vcs(vcs, path)
-
-        code, msg = _run_cmd("fossil changes --differ", path)
-        dirty = bool(msg)
-
-        code, msg = _run_cmd("fossil branch current", path)
-        branch = msg
-
-        code, msg = _run_cmd("fossil sql \"SELECT value FROM vvar WHERE name = 'checkout-hash' LIMIT 1\"", path)
-        commit = msg.strip("'")[:commit_length]
-
-        code, msg = _run_cmd(
-            'fossil sql "'
-            "SELECT DATETIME(mtime) FROM event JOIN blob ON event.objid=blob.rid WHERE type = 'ci'"
-            " AND uuid = (SELECT value FROM vvar WHERE name = 'checkout-hash' LIMIT 1) LIMIT 1\"",
-            path,
-        )
-        timestamp = dt.datetime.strptime(msg.strip("'") + "+0000", "%Y-%m-%d %H:%M:%S%z")
-
-        code, msg = _run_cmd("fossil sql \"SELECT count() FROM event WHERE type = 'ci'\"", path)
-        # The repository creation itself counts as a commit.
-        total_commits = int(msg) - 1
-        if total_commits <= 0:
-            return cls._fallback(
-                strict,
-                distance=0,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-
-        # Based on `compute_direct_ancestors` from descendants.c in the
-        # Fossil source code:
-        query = """
-            CREATE TEMP TABLE IF NOT EXISTS
-                dunamai_ancestor(
-                    rid INTEGER UNIQUE NOT NULL,
-                    generation INTEGER PRIMARY KEY
-                );
-            DELETE FROM dunamai_ancestor;
-            WITH RECURSIVE g(x, i)
-                AS (
-                    VALUES((SELECT value FROM vvar WHERE name = 'checkout' LIMIT 1), 1)
-                    UNION ALL
-                    SELECT plink.pid, g.i + 1 FROM plink, g
-                    WHERE plink.cid = g.x AND plink.isprim
-                )
-                INSERT INTO dunamai_ancestor(rid, generation) SELECT x, i FROM g;
-            SELECT tag.tagname, dunamai_ancestor.generation
-                FROM tag
-                JOIN tagxref ON tag.tagid = tagxref.tagid
-                JOIN event ON tagxref.origid = event.objid
-                JOIN dunamai_ancestor ON tagxref.origid = dunamai_ancestor.rid
-                WHERE tagxref.tagtype = 1
-                ORDER BY event.mtime DESC, tagxref.mtime DESC;
-        """
-        code, msg = _run_cmd('fossil sql "{}"'.format(" ".join(query.splitlines())), path)
-        if not msg:
-            try:
-                distance = int(total_commits)
-            except Exception:
-                distance = 0
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-
-        tags_to_distance = [
-            (line.rsplit(",", 1)[0][5:-1], int(line.rsplit(",", 1)[1]) - 1) for line in msg.splitlines()
-        ]
-
-        matched_pattern = _match_version_pattern(
-            pattern, [t for t, d in tags_to_distance], latest_tag, highest_tag, strict, pattern_prefix
-        )
-        if matched_pattern is None:
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-        distance = dict(tags_to_distance)[tag]
-
-        version = cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            branch=branch,
-            timestamp=timestamp,
-            vcs=vcs,
-        )
-        version._matched_tag = tag
-        version._newer_unmatched_tags = unmatched
-        return version
+        pass
 
     @classmethod
     def from_pijul(
@@ -1945,125 +946,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = Vcs.Pijul
-        _detect_vcs(vcs, path)
-
-        code, msg = _run_cmd("pijul diff --short", path)
-        dirty = msg.strip() != ""
-
-        code, msg = _run_cmd("pijul channel", path)
-        branch = "main"
-        for line in msg.splitlines():
-            if line.startswith("* "):
-                branch = line.split("* ", 1)[1]
-                break
-
-        code, msg = _run_cmd("pijul log --limit 1 --output-format json", path, stderr=False)
-        limited_commits = json.loads(msg)
-        if len(limited_commits) == 0:
-            return cls._fallback(strict, dirty=dirty, branch=branch, vcs=vcs)
-
-        commit = limited_commits[0]["hash"][:commit_length]
-        timestamp = _parse_timestamp(limited_commits[0]["timestamp"])
-
-        code, msg = _run_cmd("pijul log --output-format json", path)
-        channel_commits = json.loads(msg)
-
-        code, msg = _run_cmd("pijul tag", path)
-        if not msg:
-            # The channel creation is in the list, so offset by 1.
-            distance = len(channel_commits) - 1
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-
-        tag_meta = []  # type: List[dict]
-        tag_state = ""
-        tag_timestamp = dt.datetime.now()
-        tag_message = ""
-        tag_after_header = False
-        for line in msg.splitlines():
-            if not tag_after_header:
-                if line.startswith("State "):
-                    tag_state = line.split("State ", 1)[1]
-                elif line.startswith("Date:"):
-                    tag_timestamp = _parse_timestamp(line.split("Date: ", 1)[1])
-                elif line.startswith("    "):
-                    tag_message += line[4:]
-                    tag_after_header = True
-            else:
-                if line.startswith("State "):
-                    tag_meta.append(
-                        {
-                            "state": tag_state,
-                            "timestamp": tag_timestamp,
-                            "message": tag_message.strip(),
-                        }
-                    )
-
-                    tag_state = line.split("State ", 1)[1]
-                    tag_timestamp = dt.datetime.now()
-                    tag_message = ""
-                    tag_after_header = False
-                else:
-                    tag_message += line
-        if tag_after_header:
-            tag_meta.append({"state": tag_state, "timestamp": tag_timestamp, "message": tag_message.strip()})
-
-        tag_meta_by_msg = {}  # type: dict
-        for meta in tag_meta:
-            if (
-                meta["message"] not in tag_meta_by_msg
-                or meta["timestamp"] > tag_meta_by_msg[meta["message"]]["timestamp"]
-            ):
-                tag_meta_by_msg[meta["message"]] = meta
-
-        tags = [t["message"] for t in sorted(tag_meta_by_msg.values(), key=lambda x: x["timestamp"], reverse=True)]
-
-        matched_pattern = _match_version_pattern(pattern, tags, latest_tag, highest_tag, strict, pattern_prefix)
-        if matched_pattern is None:
-            return cls._fallback(
-                strict,
-                distance=distance,
-                commit=commit,
-                dirty=dirty,
-                branch=branch,
-                timestamp=timestamp,
-                vcs=vcs,
-            )
-        tag, base, stage, unmatched, tagged_metadata, epoch = matched_pattern
-
-        tag_id = tag_meta_by_msg[tag]["state"]
-        _run_cmd("pijul tag checkout {}".format(tag_id), path, codes=[0, 1])
-        code, msg = _run_cmd("pijul log --output-format json --channel {}".format(tag_id), path)
-        if msg.strip() == "":
-            tag_commits = []  # type: list
-        else:
-            tag_commits = json.loads(msg)
-
-        distance = len(channel_commits) - len(tag_commits)
-
-        version = cls(
-            base,
-            stage=stage,
-            distance=distance,
-            commit=commit,
-            dirty=dirty,
-            tagged_metadata=tagged_metadata,
-            epoch=epoch,
-            branch=branch,
-            timestamp=timestamp,
-            vcs=vcs,
-        )
-        version._matched_tag = tag
-        version._newer_unmatched_tags = unmatched
-        return version
+        pass
 
     @classmethod
     def from_any_vcs(
@@ -2117,23 +1000,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        vcs = _detect_vcs_from_archival(path)
-        if vcs is None:
-            vcs = _detect_vcs(None, path)
-        return cls._do_vcs_callback(
-            vcs,
-            pattern,
-            latest_tag,
-            tag_dir,
-            tag_branch,
-            full_commit,
-            strict,
-            path,
-            pattern_prefix,
-            ignore_untracked,
-            commit_length,
-            highest_tag,
-        )
+        pass
 
     @classmethod
     def from_vcs(
@@ -2182,20 +1049,7 @@ class Version:
             Only inspect the numerically highest tag across all tagged commits for a pattern match.
         :returns: Detected version.
         """
-        return cls._do_vcs_callback(
-            vcs,
-            pattern,
-            latest_tag,
-            tag_dir,
-            tag_branch,
-            full_commit,
-            strict,
-            path,
-            pattern_prefix,
-            ignore_untracked,
-            commit_length,
-            highest_tag,
-        )
+        pass
 
     @classmethod
     def _do_vcs_callback(
@@ -2213,34 +1067,7 @@ class Version:
         commit_length: Optional[int] = None,
         highest_tag: bool = False,
     ) -> "Version":
-        mapping = {
-            Vcs.Any: cls.from_any_vcs,
-            Vcs.Git: cls.from_git,
-            Vcs.Mercurial: cls.from_mercurial,
-            Vcs.Darcs: cls.from_darcs,
-            Vcs.Subversion: cls.from_subversion,
-            Vcs.Bazaar: cls.from_bazaar,
-            Vcs.Fossil: cls.from_fossil,
-            Vcs.Pijul: cls.from_pijul,
-        }  # type: Mapping[Vcs, Callable[..., "Version"]]
-        kwargs = {}
-        callback = mapping[vcs]
-        for kwarg, value in [
-            ("pattern", pattern),
-            ("latest_tag", latest_tag),
-            ("tag_dir", tag_dir),
-            ("tag_branch", tag_branch),
-            ("full_commit", full_commit),
-            ("strict", strict),
-            ("path", path),
-            ("pattern_prefix", pattern_prefix),
-            ("ignore_untracked", ignore_untracked),
-            ("commit_length", commit_length),
-            ("highest_tag", highest_tag),
-        ]:
-            if kwarg in inspect.getfullargspec(callback).args:
-                kwargs[kwarg] = value
-        return callback(**kwargs)
+        pass
 
 
 def check_version(version: str, style: Style = Style.Pep440) -> None:
@@ -2449,23 +1276,17 @@ def bump_version(base: str, index: int = -1, increment: int = 1) -> str:
 
 def _parse_git_timestamp_iso_strict(raw: str) -> dt.datetime:
     # Remove colon from timezone offset for pre-3.7 Python:
-    compat = re.sub(r"(.*T.*[-+]\d+):(\d+)", r"\1\2", raw)
-    return _parse_timestamp(compat, _TIMESTAMP_GIT_ISO_STRICT)
+    pass
 
 
 def _parse_git_timestamp_iso(raw: str) -> dt.datetime:
     # Remove colon from timezone offset for pre-3.7 Python:
-    compat = re.sub(r"(.* .* [-+]\d+):(\d+)", r"\1\2", raw)
-    return _parse_timestamp(compat, _TIMESTAMP_GIT_ISO)
+    pass
 
 
 def _parse_timestamp(raw: str, format: str = _TIMESTAMP_GENERIC) -> dt.datetime:
     # Normalize "Z" for pre-3.7 compatibility:
-    normalized = re.sub(r"Z$", "+0000", raw)
-    # Truncate %f to six digits:
-    normalized = re.sub(r"\.(\d{6})\d+\+0000", r".\g<1>+0000", normalized)
-
-    return dt.datetime.strptime(normalized, format)
+    pass
 
 
 __version__ = get_version("dunamai").serialize()
